@@ -46,6 +46,7 @@ public:
       expected_prefixes_.insert(str);
     }
     expected_prefixes_.insert("General.MapLoading-");
+    expected_prefixes_.insert("General.InvalidProjector-");
   }
 
 protected:

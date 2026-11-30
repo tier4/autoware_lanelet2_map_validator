@@ -381,16 +381,37 @@ std::vector<lanelet::validation::DetectedIssues> validate_all_requirements(
   return total_issues;
 }
 
+namespace
+{
+void append_general_requirement_to_json(
+  json & json_data, const std::string & requirement_id, const std::string & validator_name,
+  const json & issue_json_array)
+{
+  if (!json_data.contains("requirements")) {
+    json_data["requirements"] = json::array();
+  }
+
+  const bool passed = issue_json_array.empty();
+  json_data["requirements"].push_back({
+    {"id", requirement_id},
+    {"passed", passed},
+    {"validators", json::array({
+                     {
+                       {"name", validator_name},
+                       {"passed", passed},
+                       {"issues", issue_json_array},
+                     },
+                   })},
+  });
+}
+}  // namespace
+
 void append_loading_issues_to_json(
   json & json_data, const std::vector<lanelet::validation::DetectedIssues> & loading_issues)
 {
   static constexpr const char * issue_code = "General.MapLoading-001";
   static constexpr const char * requirement_id = "map-loading";
   static constexpr const char * validator_name = "mapping.general.map_loading";
-
-  if (!json_data.contains("requirements")) {
-    json_data["requirements"] = json::array();
-  }
 
   json issue_json_array = json::array();
   // Actually, there should be only one group. But keep this loop for future extension.
@@ -423,18 +444,34 @@ void append_loading_issues_to_json(
     }
   }
 
-  const bool passed = issue_json_array.empty();
-  json_data["requirements"].push_back({
-    {"id", requirement_id},
-    {"passed", passed},
-    {"validators", json::array({
-                     {
-                       {"name", validator_name},
-                       {"passed", passed},
-                       {"issues", issue_json_array},
-                     },
-                   })},
-  });
+  append_general_requirement_to_json(json_data, requirement_id, validator_name, issue_json_array);
+}
+
+void append_projector_issues_to_json(
+  json & json_data, const lanelet::validation::Issues & projector_issues)
+{
+  static constexpr const char * requirement_id = "invalid-projector";
+  static constexpr const char * validator_name = "mapping.general.invalid_projector";
+  static const std::regex issue_code_pattern(R"(\[(.+?)\]\s*(.+))");
+
+  json issue_json_array = json::array();
+  for (const auto & issue : projector_issues) {
+    json issue_json = {
+      {"severity", lanelet::validation::toString(issue.severity)},
+      {"primitive", lanelet::validation::toString(issue.primitive)},
+      {"id", issue.id},
+    };
+    std::smatch matches;
+    if (std::regex_match(issue.message, matches, issue_code_pattern)) {
+      issue_json["issue_code"] = matches[1].str();
+      issue_json["message"] = matches[2].str();
+    } else {
+      issue_json["message"] = issue.message;
+    }
+    issue_json_array.push_back(issue_json);
+  }
+
+  append_general_requirement_to_json(json_data, requirement_id, validator_name, issue_json_array);
 }
 
 void export_results(json & json_data, const std::string & output_file_path)
