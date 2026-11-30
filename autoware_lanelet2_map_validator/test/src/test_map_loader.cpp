@@ -13,6 +13,7 @@
 // limitations under the License.
 
 #include "lanelet2_map_validator/map_loader.hpp"
+#include "map_validation_tester.hpp"
 
 #include <ament_index_cpp/get_package_share_directory.hpp>
 
@@ -26,27 +27,13 @@
 namespace lanelet::autoware::validation
 {
 
-class MgrsGridTest : public ::testing::Test
+class MgrsGridTest : public MapValidationTester
 {
 protected:
-  std::vector<std::string> load_map_and_get_errors(
-    const std::string & projector_type, const std::string & file_name,
-    const lanelet::GPSPoint & origin = {})
+  static std::string map_path(const std::string & file_name)
   {
-    const std::string map_file =
-      ament_index_cpp::get_package_share_directory("autoware_lanelet2_map_validator") +
-      "/data/map/" + file_name;
-    lanelet::validation::ValidationConfig config;
-    config.origin = origin;
-
-    const auto [map, loading_issues] = loadAndValidateMap(projector_type, map_file, config);
-    EXPECT_NE(map, nullptr);
-
-    std::vector<std::string> errors;
-    for (const auto & issue : loading_issues.at(0).issues) {
-      errors.push_back(issue.message);
-    }
-    return errors;
+    return ament_index_cpp::get_package_share_directory("autoware_lanelet2_map_validator") +
+           "/data/map/" + file_name;
   }
 };
 
@@ -98,26 +85,35 @@ TEST_F(MgrsGridTest, IgnoreInvalidPoint)  // NOLINT for gtest
   EXPECT_TRUE(is_in_same_mgrs_grid(points));
 }
 
-TEST_F(MgrsGridTest, LoadMapAcrossMgrsGrids)  // NOLINT for gtest
+TEST_F(MgrsGridTest, ValidateProjectorAcrossMgrsGrids)  // NOLINT for gtest
 {
-  const auto errors = load_map_and_get_errors("mgrs", "mgrs_cross_grid.osm");
+  const auto issues = validate_projector("mgrs", map_path("mgrs_cross_grid.osm"));
 
-  ASSERT_EQ(errors.size(), 1);
+  ASSERT_EQ(issues.size(), 1);
+  EXPECT_EQ(issues[0].severity, lanelet::validation::Severity::Error);
   EXPECT_EQ(
-    errors[0],
-    "The map spans multiple MGRS grids (53SQU, 54STD) and cannot be projected correctly by the "
-    "mgrs projector. Use another projector such as transverse_mercator.");
+    issues[0].message,
+    "[General.InvalidProjector-001] The map spans multiple MGRS grids (53SQU, 54STD) and cannot "
+    "be projected correctly by the mgrs projector. Use another projector such as "
+    "transverse_mercator.");
 }
 
-TEST_F(MgrsGridTest, LoadMapInSameMgrsGrid)  // NOLINT for gtest
+TEST_F(MgrsGridTest, ValidateProjectorInSameMgrsGrid)  // NOLINT for gtest
 {
-  EXPECT_TRUE(load_map_and_get_errors("mgrs", "sample_map.osm").empty());
+  EXPECT_TRUE(validate_projector("mgrs", map_path("sample_map.osm")).empty());
 }
 
-TEST_F(MgrsGridTest, LoadMapAcrossMgrsGridsWithTransverseMercator)  // NOLINT for gtest
+TEST_F(MgrsGridTest, ValidateProjectorWithTransverseMercator)  // NOLINT for gtest
 {
-  EXPECT_TRUE(
-    load_map_and_get_errors("transverse_mercator", "mgrs_cross_grid.osm", {34.77, 138.0}).empty());
+  EXPECT_TRUE(validate_projector("transverse_mercator", map_path("mgrs_cross_grid.osm")).empty());
+}
+
+TEST_F(MgrsGridTest, NoLoadingIssuesForMapAcrossMgrsGrids)  // NOLINT for gtest
+{
+  load_target_map("mgrs_cross_grid.osm");
+
+  ASSERT_FALSE(loading_issues_.empty());
+  EXPECT_TRUE(loading_issues_[0].issues.empty());
 }
 
 }  // namespace lanelet::autoware::validation

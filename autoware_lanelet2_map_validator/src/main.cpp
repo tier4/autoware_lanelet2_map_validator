@@ -100,6 +100,13 @@ int main(int argc, char * argv[])
   lanelet::autoware::validation::ValidatorConfigStore::initialize(
     parameters_file, issues_info_file, meta_config.language);
 
+  const auto projector_issues = lanelet::autoware::validation::validate_projector(
+    meta_config.projector_type, meta_config.command_line_config.mapFile);
+  if (!projector_issues.empty()) {
+    std::cout << "Errors found on the projector." << std::endl;
+    lanelet::validation::printAllIssues({{"general", projector_issues}});
+  }
+
   // Validation against lanelet::LaneletMap object
   if (!lanelet_map_ptr) {
     throw std::invalid_argument("The map file was not possible to load!");
@@ -115,6 +122,7 @@ int main(int argc, char * argv[])
       json_data, meta_config, *lanelet_map_ptr, exclusion_map);
 
     lanelet::autoware::validation::append_loading_issues_to_json(json_data, loading_issues);
+    lanelet::autoware::validation::append_projector_issues_to_json(json_data, projector_issues);
     lanelet::autoware::validation::summarize_validator_results(json_data);
     lanelet::validation::printAllIssues(mapping_issues);
 

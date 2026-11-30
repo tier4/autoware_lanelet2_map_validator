@@ -38,6 +38,9 @@ loadAndValidateMap(
   const std::string & projector_type, const std::string & map_file,
   const lanelet::validation::ValidationConfig & val_config);
 
+lanelet::validation::Issues validate_projector(
+  const std::string & projector_type, const std::string & map_file);
+
 }  // namespace lanelet::autoware::validation
 
 #endif  // LANELET2_MAP_VALIDATOR__MAP_LOADER_HPP_

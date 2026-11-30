@@ -14,6 +14,8 @@
 
 #include "lanelet2_map_validator/map_loader.hpp"
 
+#include "lanelet2_map_validator/utils.hpp"
+
 #include <GeographicLib/MGRS.hpp>
 #include <GeographicLib/UTMUPS.hpp>
 #include <autoware_lanelet2_extension/projection/mgrs_projector.hpp>
@@ -57,15 +59,13 @@ std::vector<lanelet::GPSPoint> load_gps_points(const std::string & map_file)
   return points;
 }
 
-std::string mgrs_cross_grid_error(const std::set<std::string> & grids)
+std::string join_grids(const std::set<std::string> & grids)
 {
   std::string grid_list;
   for (const auto & grid : grids) {
     grid_list += (grid_list.empty() ? "" : ", ") + grid;
   }
-  return "The map spans multiple MGRS grids (" + grid_list +
-         ") and cannot be projected correctly by the mgrs projector. "
-         "Use another projector such as transverse_mercator.";
+  return grid_list;
 }
 }  // namespace
 
@@ -130,12 +130,6 @@ loadAndValidateMap(
     if (!map) {
       errors.push_back("Failed to load map!");
     }
-    if (map && projector_type == projector_names::mgrs) {
-      const auto points = load_gps_points(map_file);
-      if (!is_in_same_mgrs_grid(points)) {
-        errors.push_back(mgrs_cross_grid_error(get_mgrs_grids(points)));
-      }
-    }
     issues.emplace_back("general", utils::transform(errors, [](auto & error) {
                           return lanelet::validation::Issue(
                             lanelet::validation::Severity::Error, error);
@@ -148,6 +142,23 @@ loadAndValidateMap(
   }
 
   return {map, issues};
+}
+
+lanelet::validation::Issues validate_projector(
+  const std::string & projector_type, const std::string & map_file)
+{
+  lanelet::validation::Issues issues;
+  if (projector_type != projector_names::mgrs) {
+    return issues;
+  }
+
+  const auto points = load_gps_points(map_file);
+  if (!is_in_same_mgrs_grid(points)) {
+    issues.push_back(construct_issue_from_code(
+      "General.InvalidProjector-001", lanelet::InvalId,
+      {{"mgrs_grids", join_grids(get_mgrs_grids(points))}}));
+  }
+  return issues;
 }
 
 }  // namespace lanelet::autoware::validation
