@@ -66,10 +66,12 @@ TEST_F(JsonProcessingTest, ParseValidatorsWithValidInput)
     validators["parsing.valid_input.no_prerequisites2"].prereq_with_forgive_warnings.size(), 0);
   EXPECT_EQ(
     validators["parsing.valid_input.with_prerequisites1"].prereq_with_forgive_warnings.size(), 2);
-  EXPECT_TRUE(validators["parsing.valid_input.with_prerequisites1"]
-                .prereq_with_forgive_warnings["parsing.valid_input.no_prerequisites1"]);
-  EXPECT_FALSE(validators["parsing.valid_input.with_prerequisites1"]
-                 .prereq_with_forgive_warnings["parsing.valid_input.no_prerequisites2"]);
+  EXPECT_TRUE(
+    validators["parsing.valid_input.with_prerequisites1"]
+      .prereq_with_forgive_warnings["parsing.valid_input.no_prerequisites1"]);
+  EXPECT_FALSE(
+    validators["parsing.valid_input.with_prerequisites1"]
+      .prereq_with_forgive_warnings["parsing.valid_input.no_prerequisites2"]);
 }
 
 TEST_F(JsonProcessingTest, CreateValidationQueueNoCycles)
@@ -249,8 +251,8 @@ TEST_F(JsonProcessingTest, AppendProjectorIssuesToJsonWithIssue)
   ValidatorConfigStore::initialize(
     "", get_package_share_directory() + "/config/issues_info.json", "en");
 
-  const lanelet::validation::Issues projector_issues = {
-    construct_issue_from_code("General.InvalidProjector-001", 0, {{"mgrs_grids", "53SQU, 54STD"}})};
+  const lanelet::validation::Issues projector_issues = {construct_issue_from_code(
+    "General.InvalidProjector-001", lanelet::InvalId, {{"mgrs_grids", "53SQU, 54STD"}})};
 
   json output_json = {{"requirements", json::array()}};
   append_projector_issues_to_json(output_json, projector_issues);
