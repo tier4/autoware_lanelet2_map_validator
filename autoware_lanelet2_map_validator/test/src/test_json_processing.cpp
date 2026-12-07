@@ -66,10 +66,12 @@ TEST_F(JsonProcessingTest, ParseValidatorsWithValidInput)
     validators["parsing.valid_input.no_prerequisites2"].prereq_with_forgive_warnings.size(), 0);
   EXPECT_EQ(
     validators["parsing.valid_input.with_prerequisites1"].prereq_with_forgive_warnings.size(), 2);
-  EXPECT_TRUE(validators["parsing.valid_input.with_prerequisites1"]
-                .prereq_with_forgive_warnings["parsing.valid_input.no_prerequisites1"]);
-  EXPECT_FALSE(validators["parsing.valid_input.with_prerequisites1"]
-                 .prereq_with_forgive_warnings["parsing.valid_input.no_prerequisites2"]);
+  EXPECT_TRUE(
+    validators["parsing.valid_input.with_prerequisites1"]
+      .prereq_with_forgive_warnings["parsing.valid_input.no_prerequisites1"]);
+  EXPECT_FALSE(
+    validators["parsing.valid_input.with_prerequisites1"]
+      .prereq_with_forgive_warnings["parsing.valid_input.no_prerequisites2"]);
 }
 
 TEST_F(JsonProcessingTest, CreateValidationQueueNoCycles)
@@ -225,5 +227,52 @@ TEST_F(JsonProcessingTest, AppendLoadingIssuesToJsonWithAllMessagesSkipped)
   EXPECT_EQ(validator["passed"], true);
   ASSERT_TRUE(validator["issues"].is_array());
   EXPECT_TRUE(validator["issues"].empty());
+}
+
+TEST_F(JsonProcessingTest, AppendProjectorIssuesToJsonWithoutIssues)
+{
+  json output_json = {{"requirements", json::array()}};
+  append_projector_issues_to_json(output_json, {});
+
+  ASSERT_EQ(output_json["requirements"].size(), 1);
+  const auto & inserted_requirement = output_json["requirements"][0];
+  EXPECT_EQ(inserted_requirement["id"], "invalid-projector");
+  EXPECT_EQ(inserted_requirement["passed"], true);
+
+  const auto & validator = inserted_requirement["validators"][0];
+  EXPECT_EQ(validator["name"], "mapping.general.invalid_projector");
+  EXPECT_EQ(validator["passed"], true);
+  ASSERT_TRUE(validator["issues"].is_array());
+  EXPECT_TRUE(validator["issues"].empty());
+}
+
+TEST_F(JsonProcessingTest, AppendProjectorIssuesToJsonWithIssue)
+{
+  ValidatorConfigStore::initialize(
+    "", get_package_share_directory() + "/config/issues_info.json", "en");
+
+  const lanelet::validation::Issues projector_issues = {construct_issue_from_code(
+    "General.InvalidProjector-001", lanelet::InvalId, {{"mgrs_grids", "53SQU, 54STD"}})};
+
+  json output_json = {{"requirements", json::array()}};
+  append_projector_issues_to_json(output_json, projector_issues);
+
+  ASSERT_EQ(output_json["requirements"].size(), 1);
+  const auto & inserted_requirement = output_json["requirements"][0];
+  EXPECT_EQ(inserted_requirement["id"], "invalid-projector");
+  EXPECT_EQ(inserted_requirement["passed"], false);
+
+  const auto & validator = inserted_requirement["validators"][0];
+  EXPECT_EQ(validator["name"], "mapping.general.invalid_projector");
+  EXPECT_EQ(validator["passed"], false);
+
+  const auto & issues = validator["issues"];
+  ASSERT_EQ(issues.size(), 1);
+  EXPECT_EQ(issues[0]["severity"], "Error");
+  EXPECT_EQ(issues[0]["issue_code"], "General.InvalidProjector-001");
+  EXPECT_EQ(
+    issues[0]["message"],
+    "The map spans multiple MGRS grids (53SQU, 54STD) and cannot be projected correctly by the "
+    "mgrs projector. Use another projector such as transverse_mercator.");
 }
 }  // namespace lanelet::autoware::validation

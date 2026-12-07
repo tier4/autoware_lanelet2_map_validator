@@ -7,6 +7,14 @@
       "ja": "地図ファイルの読み込み中に以下のエラーが発生しました: {error_message}"
     }
   },
+  "General.InvalidProjector-001": {
+    "severity": "Error",
+    "primitive": "primitive",
+    "message": {
+      "en": "The map spans multiple MGRS grids ({mgrs_grids}) and cannot be projected correctly by the mgrs projector. Use another projector such as transverse_mercator.",
+      "ja": "地図が複数の MGRS グリッド（{mgrs_grids}）にまたがっているため、mgrs 投影法では正しく投影できません。transverse_mercator などの別の投影法を使用してください。"
+    }
+  },
   "Lane.RoadLaneletAttribute-001": {
     "severity": "Error",
     "primitive": "lanelet",
